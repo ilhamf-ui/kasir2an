@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  KASIR
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  TRANSFER
+}
+
+enum Size {
+  M
+  L
+}
+
+model User {
+  id           Int           @id @default(autoincrement())
+  username     String        @unique
+  password     String
+  name         String
+  role         Role          @default(KASIR)
+  active       Boolean       @default(true)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  shifts       Shift[]
+  transactions Transaction[]
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  products  Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id               Int               @id @default(autoincrement())
+  categoryId       Int               @map("category_id")
+  name             String
+  priceM           Int               @map("price_m")
+  priceL           Int               @map("price_l")
+  active           Boolean           @default(true)
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+  category         Category          @relation(fields: [categoryId], references: [id])
+  transactionItems TransactionItem[]
+
+  @@map("products")
+}
+
+model Shift {
+  id           Int           @id @default(autoincrement())
+  userId       Int           @map("user_id")
+  modalAwal    Int           @map("modal_awal")
+  totalCash    Int?          @map("total_cash")
+  totalQris    Int?          @map("total_qris")
+  totalTransfer Int?         @map("total_transfer")
+  selisihKas   Int?          @map("selisih_kas")
+  waktuBuka    DateTime      @default(now()) @map("waktu_buka")
+  waktuTutup   DateTime?     @map("waktu_tutup")
+  notes        String?
+  user         User          @relation(fields: [userId], references: [id])
+  transactions Transaction[]
+
+  @@map("shifts")
+}
+
+model Transaction {
+  id            Int               @id @default(autoincrement())
+  userId        Int               @map("user_id")
+  shiftId       Int               @map("shift_id")
+  subtotal      Int               @default(0)
+  diskon        Int               @default(0)
+  pajak         Int               @default(0)
+  total         Int
+  paymentMethod PaymentMethod     @map("payment_method")
+  bayar         Int               @default(0)
+  kembalian     Int               @default(0)
+  status        String            @default("COMPLETED")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  user          User              @relation(fields: [userId], references: [id])
+  shift         Shift             @relation(fields: [shiftId], references: [id])
+  items         TransactionItem[]
+
+  @@map("transactions")
+}
+
+model TransactionItem {
+  id            Int         @id @default(autoincrement())
+  transactionId Int         @map("transaction_id")
+  productId     Int         @map("product_id")
+  productName   String      @map("product_name")
+  size          Size
+  qty           Int
+  price         Int
+  subtotal      Int
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+  product       Product     @relation(fields: [productId], references: [id])
+
+  @@map("transaction_items")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int      @map("user_id")
+  action    String
+  oldData   Json?    @map("old_data")
+  newData   Json?    @map("new_data")
+  reason    String?
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
